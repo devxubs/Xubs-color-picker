@@ -2,13 +2,15 @@
 
 Zero-dependency React color picker with **12 variants**, hex / RGB / HSV / alpha,
 light / dark / auto themes, keyboard navigation and ARIA support.
-React is the only peer dependency. No CSS import needed — styles are inline,
-themed through CSS variables.
+Peer dependencies: `react` and `react-dom` (>= 18). No CSS import needed —
+styles are inline, themed through CSS variables.
 
 ## Install
 
 ```bash
 npm install xubs-color-picker
+# peers (usually already in your app):
+npm install react react-dom
 ```
 
 ## Usage
@@ -77,9 +79,45 @@ Variables: `--xcp-paper`, `--xcp-text`, `--xcp-muted`, `--xcp-border`,
 
 ## Utilities
 
+Pure color functions, also exported from the package root. The
+`xubs-color-picker/utils` entry has no React imports and is safe to use in
+server components and other non-React code:
+
 ```ts
-import { parseColor, hsvToRgb, rgbToHsv, rgbaToHex, mixColors, colorShades } from "xubs-color-picker/utils";
+import {
+  parseColor,   // hex string -> HSVA | null
+  hsvToRgb,     // (h, s, v) -> [r, g, b]
+  rgbToHsv,     // (r, g, b) -> { h, s, v }
+  hslToHsv,     // (h, s, l) -> HSVA
+  rgbaToHex,    // RGBA -> "#rrggbb" / "#rrggbbaa"
+  mixColors,    // blend two hex colors by t (0..1)
+  colorShades,  // 5 shades/tints of a hex color
+  textColorOn,  // "#111" or "#fff", whichever is readable on the color
+  clamp,        // clamp(n, min, max)
+} from "xubs-color-picker/utils";
 ```
+
+## TypeScript types
+
+```tsx
+import ColorPicker from "xubs-color-picker"; // default export = ColorPicker
+import type {
+  Variant, ThemeMode, ColorValue, RGBA, HSVA,
+  ColorPickerProps, ColorPickerButtonProps,
+} from "xubs-color-picker";
+```
+
+## Next.js
+
+The component entry ships with a `"use client"` directive, so `ColorPicker`
+and `ColorPickerButton` can be imported directly into App Router pages —
+they render as client components. Notes:
+
+- `theme="auto"` resolves `prefers-color-scheme` on the client; the server
+  render uses the light theme, so dark-OS users may see a brief theme change
+  on hydration. Pass `theme="light"` or `theme="dark"` to avoid it.
+- `xubs-color-picker/utils` has no client directive and no React imports, so
+  it is safe in Server Components and route handlers.
 
 ## Accessibility
 

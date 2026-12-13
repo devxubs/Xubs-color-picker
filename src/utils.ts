@@ -8,5 +8,5 @@ export {
   mixColors,
   colorShades,
   textColorOn,
-} from "./ColorPicker";
-export type { RGBA, HSVA, ColorValue } from "./ColorPicker";
+} from "./colorUtils";
+export type { RGBA, HSVA, ColorValue } from "./colorUtils";

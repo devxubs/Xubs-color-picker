@@ -6,6 +6,11 @@ import type { Variant } from "./ColorPicker";
 import { useThemeVars } from "./theme";
 import type { ThemeMode } from "./theme";
 
+// Avoid React's SSR warning for useLayoutEffect; placement only matters
+// in the browser, where the layout effect still runs before paint.
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 export interface ColorPickerButtonProps {
   /** Controlled value (hex). Omit to let the component manage its own state. */
   value?: string;
@@ -74,7 +79,7 @@ export function ColorPickerButton({
     setPos({ top: Math.max(GAP, Math.min(top, window.innerHeight - ph - GAP)), left });
   }, []);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (open) place();
   }, [open, variant, place]);
 
