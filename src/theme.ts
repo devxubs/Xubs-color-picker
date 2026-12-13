@@ -12,6 +12,11 @@ const LIGHT: Record<string, string> = {
   "--xcp-radius": "4px",
   "--xcp-font": "system-ui, sans-serif",
   "--xcp-shadow": "0 0 0 1px rgba(0,0,0,.15),0 8px 16px rgba(0,0,0,.15)",
+  "--xcp-ps-bg": "#dcdcdc",
+  "--xcp-ps-header": "linear-gradient(#f0f0f0,#d0d0d0)",
+  "--xcp-ps-border": "#888888",
+  "--xcp-ps-btn": "linear-gradient(#ffffff,#e2e2e2)",
+  "--xcp-ps-btn-text": "#222222",
 };
 
 const DARK: Record<string, string> = {
@@ -23,6 +28,11 @@ const DARK: Record<string, string> = {
   "--xcp-radius": "4px",
   "--xcp-font": "system-ui, sans-serif",
   "--xcp-shadow": "0 0 0 1px rgba(255,255,255,.14),0 8px 16px rgba(0,0,0,.55)",
+  "--xcp-ps-bg": "#2a2f3a",
+  "--xcp-ps-header": "linear-gradient(#343b4a,#262c38)",
+  "--xcp-ps-border": "#4b5563",
+  "--xcp-ps-btn": "linear-gradient(#3a4254,#2c333f)",
+  "--xcp-ps-btn-text": "#f3f4f6",
 };
 
 export function resolveTheme(mode: ThemeMode, prefersDark: boolean): "light" | "dark" {

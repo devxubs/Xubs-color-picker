@@ -76,6 +76,30 @@ describe("accessibility / keyboard", () => {
     expect(onChange).toHaveBeenCalled();
     expect(onChange.mock.calls[0][1].hsv.h).toBe(4);
   });
+  it("saturation area exposes aria value range + valuetext", () => {
+    render(<ColorPicker variant="sketch" value="#3b82f6" />);
+    const area = screen.getByLabelText("Saturation and brightness");
+    expect(area.getAttribute("aria-valuemin")).toBe("0");
+    expect(area.getAttribute("aria-valuemax")).toBe("100");
+    expect(area.getAttribute("aria-valuenow")).toBe("76");
+    expect(area.getAttribute("aria-valuetext")).toBe("Saturation 76%, brightness 96%");
+  });
+  it("hue/alpha bars expose aria min/max/valuetext", () => {
+    render(<ColorPicker variant="sketch" value="#3b82f6" />);
+    const hue = screen.getByLabelText("Hue");
+    expect(hue.getAttribute("aria-valuemin")).toBe("0");
+    expect(hue.getAttribute("aria-valuemax")).toBe("360");
+    expect(hue.getAttribute("aria-valuetext")).toMatch(/degrees$/);
+    const alpha = screen.getByLabelText("Opacity");
+    expect(alpha.getAttribute("aria-valuemin")).toBe("0");
+    expect(alpha.getAttribute("aria-valuemax")).toBe("100");
+    expect(alpha.getAttribute("aria-valuetext")).toBe("100%");
+  });
+  it("number inputs hide native spinners via xcp-num class + style", () => {
+    const { container } = render(<ColorPicker variant="sketch" value="#3b82f6" />);
+    expect(container.querySelectorAll("input.xcp-num").length).toBe(4);
+    expect(container.querySelector("style")?.textContent).toContain("::-webkit-inner-spin-button");
+  });
   it("alpha slider keyboard changes opacity", () => {
     const onChange = vi.fn();
     render(<ColorPicker variant="alpha" value="#ff0000" onChange={onChange} />);

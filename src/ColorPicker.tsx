@@ -134,6 +134,8 @@ function useColor(value: string | undefined, onChange: ColorPickerProps["onChang
 
 /* ================= primitives ================= */
 const CHECKER = "repeating-conic-gradient(#d9d9d9 0% 25%,#fff 0% 50%) 0 0/10px 10px";
+// Hide native number spinners: they eat the narrow R/G/B/A input width and clip values.
+const NUM_CSS = ".xcp-num{appearance:textfield;-moz-appearance:textfield}.xcp-num::-webkit-outer-spin-button,.xcp-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}";
 const CARD: CSSProperties = { background: "var(--xcp-paper,#fff)", color: "var(--xcp-text,#222)", borderRadius: "var(--xcp-radius,4px)", boxShadow: "var(--xcp-shadow,0 0 0 1px rgba(0,0,0,.15),0 8px 16px rgba(0,0,0,.15))", fontFamily: "var(--xcp-font,system-ui,sans-serif)", fontSize: 11, boxSizing: "border-box", maxWidth: "100%" };
 const INPUT: CSSProperties = { width: "100%", boxSizing: "border-box", padding: 4, fontSize: 11, border: "none", borderRadius: 2, boxShadow: "inset 0 0 0 1px var(--xcp-border,#ccc)", textAlign: "center", color: "var(--xcp-text,#333)", background: "var(--xcp-input,#fff)", minWidth: 0 };
 const row = (gap = 6, extra?: CSSProperties): CSSProperties => ({ display: "flex", gap, alignItems: "center", ...extra });
@@ -158,15 +160,18 @@ const kb = (fn: (dx: number, dy: number, big: boolean) => void) => (e: RKE<HTMLD
   if (d) { e.preventDefault(); fn(d[0], d[1], e.shiftKey); }
 };
 
+const THUMB = 14;
 const Thumb = ({ x, y, bg }: { x: number; y: number; bg?: string }) => (
-  <div style={{ position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: 14, height: 14, borderRadius: "50%", border: "2px solid #fff", boxShadow: "0 0 0 1px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.4)", transform: "translate(-50%,-50%)", pointerEvents: "none", background: bg }} />
+  // Inset the travel by half the thumb at each extreme so it is never clipped
+  // by the area/bar edges; pointer drag math still maps the full surface.
+  <div style={{ position: "absolute", left: `calc(${x * 100}% + ${(0.5 - x) * THUMB}px)`, top: `calc(${y * 100}% + ${(0.5 - y) * THUMB}px)`, width: THUMB, height: THUMB, boxSizing: "border-box", borderRadius: "50%", border: "2px solid #fff", boxShadow: "0 0 0 1px rgba(0,0,0,.4),0 1px 3px rgba(0,0,0,.4)", transform: "translate(-50%,-50%)", pointerEvents: "none", background: bg }} />
 );
 
 function Area({ c, h = 150 }: { c: ColorApi; h?: number }) {
   const disabled = usePickerDisabled();
   const d = useDrag((x, y) => c.set({ ...c.hsv, s: x, v: 1 - y }));
   return (
-    <div {...d} role="slider" aria-label="Saturation and brightness" aria-disabled={disabled} tabIndex={disabled ? -1 : 0}
+    <div {...d} role="slider" aria-label="Saturation and brightness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(c.hsv.s * 100)} aria-valuetext={`Saturation ${Math.round(c.hsv.s * 100)}%, brightness ${Math.round(c.hsv.v * 100)}%`} aria-disabled={disabled} tabIndex={disabled ? -1 : 0}
       onKeyDown={kb((dx, dy, big) => c.set({ ...c.hsv, s: clamp(c.hsv.s + dx * (big ? 0.1 : 0.02), 0, 1), v: clamp(c.hsv.v + dy * (big ? 0.1 : 0.02), 0, 1) }))}
       style={{ position: "relative", height: h, cursor: "crosshair", touchAction: "none", userSelect: "none", background: `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),hsl(${c.hsv.h},100%,50%)` }}>
       <Thumb x={c.hsv.s} y={1 - c.hsv.v} />
@@ -188,7 +193,7 @@ function Bar({ kind, c, vertical = false, box }: { kind: "hue" | "alpha"; c: Col
     ? `linear-gradient(${dir},#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)`
     : `linear-gradient(${dir},rgba(${r},${g},${b},0),rgb(${r},${g},${b})),${CHECKER}`;
   return (
-    <div {...d} role="slider" aria-label={hue ? "Hue" : "Opacity"} aria-valuenow={hue ? Math.round(c.hsv.h) : Math.round(c.hsv.a * 100)} aria-disabled={disabled} tabIndex={disabled ? -1 : 0}
+    <div {...d} role="slider" aria-label={hue ? "Hue" : "Opacity"} aria-orientation={vertical ? "vertical" : "horizontal"} aria-valuemin={0} aria-valuemax={hue ? 360 : 100} aria-valuenow={hue ? Math.round(c.hsv.h) : Math.round(c.hsv.a * 100)} aria-valuetext={hue ? `${Math.round(c.hsv.h)} degrees` : `${Math.round(c.hsv.a * 100)}%`} aria-disabled={disabled} tabIndex={disabled ? -1 : 0}
       onKeyDown={kb((dx, dy, big) => {
         const k = vertical ? -dy : dx;
         c.set(hue ? { ...c.hsv, h: (c.hsv.h + k * (big ? 20 : 4) + 360) % 360 } : { ...c.hsv, a: clamp(Math.round((c.hsv.a + k * (big ? 0.1 : 0.02)) * 100) / 100, 0, 1) });
@@ -230,7 +235,7 @@ function Num({ cap, v, on, max = 255, style, top = false }: { cap?: string; v: n
   return (
     <label style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, minWidth: 0, textAlign: "center", color: "var(--xcp-muted,#666)" }}>
       {top && cap}
-      <input type="number" disabled={disabled} min={0} max={max} value={v} aria-label={cap} onChange={(e) => on(clamp(Math.round(Number(e.target.value)) || 0, 0, max))} style={{ ...INPUT, ...style }} />
+      <input type="number" className="xcp-num" disabled={disabled} min={0} max={max} value={v} aria-label={cap} onChange={(e) => on(clamp(Math.round(Number(e.target.value)) || 0, 0, max))} style={{ ...INPUT, padding: "4px 2px", ...style }} />
       {!top && cap}
     </label>
   );
@@ -255,7 +260,7 @@ function Sketch({ c, presets }: VP) {
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}><Bar kind="hue" c={c} /><Bar kind="alpha" c={c} /></div>
         <Preview c={c} />
       </div>
-      <div style={row(6, { marginTop: 10, alignItems: "flex-start" })}>
+      <div style={row(4, { marginTop: 10, alignItems: "flex-start" })}>
         <Cap cap="Hex" flex={2}><HexIn c={c} bare /></Cap>
         {rgbRow(c)}
         <Num cap="A" v={Math.round(c.hsv.a * 100)} max={100} on={(n) => c.set({ ...c.hsv, a: n / 100 })} />
@@ -272,17 +277,17 @@ function Photoshop({ c, initial, onAccept, onCancel }: VP) {
   const ps = (label: string, input: ReactElement, unit = "") => (
     <label style={row(6, { fontSize: 12 })}><span style={{ width: 14, textAlign: "right" }}>{label}</span><div style={{ width: 52 }}>{input}</div><span>{unit}</span></label>
   );
-  const btn: CSSProperties = { padding: "4px 0", fontSize: 12, borderRadius: 3, border: "1px solid #888", background: "linear-gradient(#fff,#e2e2e2)", cursor: "pointer", color: "#222", width: "100%" };
+  const btn: CSSProperties = { padding: "4px 0", fontSize: 12, borderRadius: 3, border: "1px solid var(--xcp-ps-border,#888)", background: "var(--xcp-ps-btn,linear-gradient(#fff,#e2e2e2))", cursor: "pointer", color: "var(--xcp-ps-btn-text,#222)", width: "100%" };
   return (
-    <div style={{ ...CARD, width: 460, maxWidth: "100%", background: "#dcdcdc" }}>
-      <div style={{ background: "linear-gradient(#f0f0f0,#d0d0d0)", textAlign: "center", padding: 6, fontSize: 12, borderBottom: "1px solid #b3b3b3", borderRadius: "4px 4px 0 0" }}>Color Picker</div>
+    <div style={{ ...CARD, width: 460, maxWidth: "100%", background: "var(--xcp-ps-bg,#dcdcdc)" }}>
+      <div style={{ background: "var(--xcp-ps-header,linear-gradient(#f0f0f0,#d0d0d0))", textAlign: "center", padding: 6, fontSize: 12, borderBottom: "1px solid var(--xcp-ps-border,#b3b3b3)", borderRadius: "4px 4px 0 0" }}>Color Picker</div>
       <div style={row(12, { padding: 12, alignItems: "flex-start", flexWrap: "wrap" })}>
-        <div style={{ width: 256, maxWidth: "100%", boxShadow: "0 0 0 1px #888" }}><Area c={c} h={256} /></div>
-        <Bar kind="hue" c={c} vertical box={{ width: 20, height: 256, borderRadius: 0, boxShadow: "0 0 0 1px #888" }} />
+        <div style={{ width: 256, maxWidth: "100%", boxShadow: "0 0 0 1px var(--xcp-ps-border,#888)" }}><Area c={c} h={256} /></div>
+        <Bar kind="hue" c={c} vertical box={{ width: 20, height: 256, borderRadius: 0, boxShadow: "0 0 0 1px var(--xcp-ps-border,#888)" }} />
         <div style={{ width: 80, display: "flex", flexDirection: "column", gap: 8 }}>
           <button type="button" style={btn} onClick={() => onAccept?.(c.hex)}>OK</button>
           <button type="button" style={btn} onClick={() => { c.setHex(initial); onCancel?.(); }}>Cancel</button>
-          <div style={{ textAlign: "center", marginTop: 4 }}>new<div style={{ height: 32, background: c.hex.slice(0, 7), boxShadow: "0 0 0 1px #888" }} /><div style={{ height: 32, background: initial.slice(0, 7), boxShadow: "0 0 0 1px #888" }} />current</div>
+          <div style={{ textAlign: "center", marginTop: 4 }}>new<div style={{ height: 32, background: c.hex.slice(0, 7), boxShadow: "0 0 0 1px var(--xcp-ps-border,#888)" }} /><div style={{ height: 32, background: initial.slice(0, 7), boxShadow: "0 0 0 1px var(--xcp-ps-border,#888)" }} />current</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           {ps("H", <Num v={Math.round(h)} max={360} on={(n) => c.set({ ...c.hsv, h: n })} />, "°")}
@@ -309,8 +314,8 @@ function Github({ c, presets }: VP) {
   );
 }
 
-const HueOnly = ({ c }: VP) => <div style={{ width: 250 }}><Bar kind="hue" c={c} box={{ height: 10 }} /></div>;
-const AlphaOnly = ({ c }: VP) => <div style={{ width: 250 }}><Bar kind="alpha" c={c} box={{ height: 10 }} /></div>;
+const HueOnly = ({ c }: VP) => <div style={{ width: 250 }}><Bar kind="hue" c={c} box={{ height: 22, borderRadius: 4 }} /></div>;
+const AlphaOnly = ({ c }: VP) => <div style={{ width: 250 }}><Bar kind="alpha" c={c} box={{ height: 22, borderRadius: 4 }} /></div>;
 
 function Block({ c, presets }: VP) {
   return (
@@ -441,6 +446,7 @@ export function ColorPicker({ variant = "sketch", value, onChange, presets, onAc
         aria-disabled={disabled || undefined}
         style={{ ...vars, width: "fit-content", maxWidth: "min(calc(100vw - 16px), 100%)", opacity: disabled ? 0.55 : 1, pointerEvents: disabled ? "none" : undefined, ...style }}
       >
+        <style>{NUM_CSS}</style>
         <V c={c} presets={presets} initial={initial.current} onAccept={onAccept} onCancel={onCancel} />
       </div>
     </DisabledCtx.Provider>

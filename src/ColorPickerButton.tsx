@@ -28,8 +28,10 @@ export interface ColorPickerButtonProps {
   style?: CSSProperties;
 }
 
+// Fallbacks only until the popover is mounted and can be measured.
 const POPOVER_HEIGHT = 380;
 const POPOVER_WIDTH = 280;
+const GAP = 8;
 
 export function ColorPickerButton({
   value,
@@ -62,14 +64,19 @@ export function ColorPickerButton({
   const place = useCallback(() => {
     if (!triggerRef.current) return;
     const r = triggerRef.current.getBoundingClientRect();
-    const flip = window.innerHeight - r.bottom < POPOVER_HEIGHT && r.top > POPOVER_HEIGHT;
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - POPOVER_WIDTH - 8));
-    setPos({ top: flip ? r.top - POPOVER_HEIGHT - 8 : r.bottom + 8, left });
+    const pw = popoverRef.current?.offsetWidth || POPOVER_WIDTH;
+    const ph = popoverRef.current?.offsetHeight || POPOVER_HEIGHT;
+    const spaceBelow = window.innerHeight - r.bottom;
+    const spaceAbove = r.top;
+    const flip = spaceBelow < ph + GAP && spaceAbove > spaceBelow;
+    const top = flip ? r.top - ph - GAP : r.bottom + GAP;
+    const left = Math.max(GAP, Math.min(r.left, window.innerWidth - pw - GAP));
+    setPos({ top: Math.max(GAP, Math.min(top, window.innerHeight - ph - GAP)), left });
   }, []);
 
   useLayoutEffect(() => {
     if (open) place();
-  }, [open, place]);
+  }, [open, variant, place]);
 
   useEffect(() => {
     if (!open) return;
